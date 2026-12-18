@@ -1,0 +1,13 @@
+﻿import { Html, Head, Main, NextScript } from 'next/document';
+
+export default function Document() {
+  return (
+    <Html lang="id">
+      <Head />
+      <body className="antialiased bg-slate-50 text-slate-900">
+        <Main />
+        <NextScript />
+      </body>
+    </Html>
+  );
+}
