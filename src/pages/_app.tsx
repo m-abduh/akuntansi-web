@@ -11,7 +11,7 @@ const PUBLIC = ['/', '/login'];
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
-  const { token, user, hydrated, hydrate, setAuth, clear } = useAuthStore();
+  const { token, user, hydrated, hydrate, setAuth, clear, setBusinesses, activeBusinessId } = useAuthStore();
   const [checking, setChecking] = useState(true);
 
   useEffect(() => { hydrate(); }, [hydrate]);
@@ -30,20 +30,24 @@ export default function App({ Component, pageProps }: AppProps) {
       if (!isPublic) void router.replace('/login');
       return;
     }
-    api.me()
-      .then((r) => {
+    (async () => {
+      try {
+        const r = await api.me();
         setAuth(token, r.user);
+        const businesses = await api.listBusinesses();
+        setBusinesses(businesses);
         if (isPublic) void router.replace('/dashboard');
-      })
-      .catch(() => {
+      } catch {
         clear();
         if (!isPublic) void router.replace('/login');
-      })
-      .finally(() => setChecking(false));
+      } finally {
+        setChecking(false);
+      }
+    })();
   }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPublic = PUBLIC.includes(router.pathname);
-  const ready = hydrated && !checking && (isPublic ? !token : !!token && !!user);
+  const ready = hydrated && !checking && (isPublic ? !token : !!token && !!user && !!activeBusinessId);
 
   return (
     <>

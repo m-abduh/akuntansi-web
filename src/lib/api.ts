@@ -4,6 +4,7 @@ import type { Transaction, Contact, Account } from '@/lib/types';
 export type ApiAccount = Account;
 export type ApiTransaction = Transaction;
 export type User = { id: string; email: string; name?: string | null; picture?: string | null; role: string };
+export type Business = { id: string; name: string; type: string; createdAt?: string };
 
 export const API_BASE = process.env.NEXT_PUBLIC_API_URL || (process.env.NODE_ENV === 'production' ? 'https://api.tunggu.id' : 'http://localhost:3001');
 
@@ -15,10 +16,10 @@ export const http = axios.create({
 http.interceptors.request.use((config) => {
   if (typeof window !== 'undefined') {
     const token = localStorage.getItem('auth_token');
-    if (token) {
-      config.headers = config.headers || {};
-      config.headers.Authorization = `Bearer ${token}`;
-    }
+    const businessId = localStorage.getItem('active_business_id');
+    config.headers = config.headers || {};
+    if (token) config.headers.Authorization = `Bearer ${token}`;
+    if (businessId) config.headers['X-Business-Id'] = businessId;
   }
   return config;
 });
@@ -40,6 +41,11 @@ export const api = {
     http.post<{ token: string; user: User }>('/auth/google', { code, redirectUri }).then((r) => r.data),
   me: () => http.get<{ user: User }>('/auth/me').then((r) => r.data),
   logout: () => http.post('/auth/logout').then((r) => r.data).catch(() => null),
+
+  listBusinesses: () => http.get<Business[]>('/businesses').then((r) => r.data),
+  createBusiness: (body: { name: string; type?: string }) => http.post<Business>('/businesses', body).then((r) => r.data),
+  updateBusiness: (id: string, body: { name?: string; type?: string }) => http.put<Business>(`/businesses/${id}`, body).then((r) => r.data),
+  deleteBusiness: (id: string) => http.delete(`/businesses/${id}`).then((r) => r.data),
 
   getAccounts: () => http.get<ApiAccount[]>('/accounts').then((r) => r.data),
   createAccount: (body: Omit<ApiAccount, 'code'> & { code: string }) => http.post('/accounts', body).then((r) => r.data),

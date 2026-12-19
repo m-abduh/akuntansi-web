@@ -31,9 +31,10 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
   const [loadError, setLoadError] = useState('');
   const token = useAuthStore((s) => s.token);
   const authHydrated = useAuthStore((s) => s.hydrated);
+  const activeBusinessId = useAuthStore((s) => s.activeBusinessId);
 
   const reload = useCallback(async () => {
-    if (!token) {
+    if (!token || !activeBusinessId) {
       setTxs([]);
       setContacts([]);
       setAccounts([]);
@@ -49,14 +50,15 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
       setAccounts(a);
     } catch (err: any) {
       if (err?.response?.status === 401) return;
-      setLoadError('Tidak bisa konek ke server. Pastikan server berjalan.');
+      const msg = err?.response?.data?.message;
+      setLoadError(typeof msg === 'string' ? msg : 'Tidak bisa konek ke server. Pastikan server berjalan.');
       setTxs([]);
       setContacts([]);
       setAccounts([]);
     } finally {
       setHydrated(true);
     }
-  }, [token]);
+  }, [token, activeBusinessId]);
 
   useEffect(() => {
     if (!authHydrated) return;

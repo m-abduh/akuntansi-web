@@ -201,8 +201,29 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const { txs, setTxs, contacts, setContacts, accounts, setAccounts, hydrated, loadError, reload } = useData();
   const ACCOUNTS_LIST = accounts.length ? accounts : ACCOUNTS;
   const user = useAuthStore((s) => s.user);
+  const businesses = useAuthStore((s) => s.businesses);
+  const activeBusinessId = useAuthStore((s) => s.activeBusinessId);
+  const setBusinesses = useAuthStore((s) => s.setBusinesses);
+  const setActiveBusiness = useAuthStore((s) => s.setActiveBusiness);
   const clearAuth = useAuthStore((s) => s.clear);
+  const [newBizName, setNewBizName] = useState('');
+  const [bizBusy, setBizBusy] = useState(false);
+  const activeBiz = businesses.find((b) => b.id === activeBusinessId) || businesses[0] || null;
   const onLogout = async () => { try { await api.logout(); } finally { clearAuth(); await router.replace('/login'); } };
+  const onSwitchBusiness = (id: string) => { setActiveBusiness(id); void reload(); };
+  const onCreateBusiness = async () => {
+    const name = newBizName.trim();
+    if (!name) return;
+    setBizBusy(true);
+    try {
+      const b = await api.createBusiness({ name, type: 'business' });
+      const next = [...businesses, b];
+      setBusinesses(next);
+      setActiveBusiness(b.id);
+      setNewBizName('');
+      await reload();
+    } finally { setBizBusy(false); }
+  };
 
   const [reportTab, setReportTab] = useState<ReportTab>('laba');
   const [period, setPeriod] = useState('2026-12');

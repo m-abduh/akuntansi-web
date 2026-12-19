@@ -10,6 +10,7 @@ declare global { interface Window { google?: any; } }
 export default function LoginPage() {
   const router = useRouter();
   const setAuth = useAuthStore((s) => s.setAuth);
+  const setBusinesses = useAuthStore((s) => s.setBusinesses);
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
   const [ready, setReady] = useState(false);
@@ -31,6 +32,8 @@ export default function LoginPage() {
         try {
           const r = await api.googleLogin(response.code);
           setAuth(r.token, r.user);
+          const businesses = await api.listBusinesses();
+          setBusinesses(businesses);
           await router.replace('/dashboard');
         } catch (e: any) {
           setError(e?.response?.data?.message || e?.message || 'Login gagal. Coba lagi.');
