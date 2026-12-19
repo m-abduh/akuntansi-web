@@ -110,6 +110,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const [cEditing, setCEditing] = useState<string | null>(null);
   const [cErr, setCErr] = useState('');
   const [cBusy, setCBusy] = useState(false);
+  const [cModal, setCModal] = useState(false);
 
   const [aForm, setAForm] = useState<Account>({ code:'', name:'', type:'asset', normal:'debit', subgroup:'' });
   const [aEditing, setAEditing] = useState<string | null>(null);
@@ -134,11 +135,13 @@ export default function AppShell({ tab }: { tab: Tab }) {
       }
       setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any);
       setCEditing(null);
+      setCModal(false);
     } catch (e:any) { setCErr(e?.response?.data?.message || 'Gagal menyimpan kontak.'); }
     finally { setCBusy(false); }
   };
-  const startEditContact = (c: Contact) => { setCEditing(c.id); setCForm({ ...c }); setCErr(''); };
-  const cancelEditContact = () => { setCEditing(null); setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any); setCErr(''); };
+  const startEditContact = (c: Contact) => { setCEditing(c.id); setCForm({ ...c }); setCErr(''); setCModal(true); };
+  const openAddContact = () => { setCEditing(null); setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any); setCErr(''); setCModal(true); };
+  const cancelEditContact = () => { setCEditing(null); setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any); setCErr(''); setCModal(false); };
   const deleteContact = async (id: string) => {
     if (!confirm('Hapus kontak ini?')) return;
     try { await api.deleteContact(id); setContacts(prev => prev.filter(x => x.id !== id)); if (cEditing===id) cancelEditContact(); }
@@ -1031,28 +1034,16 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
             {tab === 'kontak' && (
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                <div className="xl:col-span-1 space-y-4">
+                <div className="xl:col-span-1">
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-                    <div className="px-5 py-4 border-b border-slate-100">
-                      <h2 className="font-semibold text-slate-900">{cEditing ? 'Edit Kontak' : 'Tambah Kontak'}</h2>
-                      <p className="text-sm text-slate-500">Customer & supplier.</p>
-                    </div>
-                    <div className="p-5 space-y-3">
-                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Nama *</label><input value={cForm.name} onChange={e=>setCForm({...cForm,name:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
-                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Tipe</label><select value={cForm.type} onChange={e=>setCForm({...cForm,type:e.target.value as any})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><option value="customer">Customer</option><option value="supplier">Supplier</option></select></div>
-                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Telepon</label><input value={(cForm as any).phone||''} onChange={e=>setCForm({...cForm,phone:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
-                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Email</label><input value={(cForm as any).email||''} onChange={e=>setCForm({...cForm,email:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
-                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Perusahaan</label><input value={(cForm as any).company||''} onChange={e=>setCForm({...cForm,company:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
-                      {cErr && <p className="text-sm text-rose-600">{cErr}</p>}
-                      <div className="flex gap-2">
-                        <button onClick={saveContact} disabled={cBusy} className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60">{cBusy?'Menyimpan...':(cEditing?'Simpan':'Tambah')}</button>
-                        {cEditing && <button onClick={cancelEditContact} className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Batal</button>}
+                    <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-3">
+                      <div>
+                        <h2 className="font-semibold text-slate-900">Daftar Kontak</h2>
+                        <p className="text-sm text-slate-500">Customer & supplier.</p>
                       </div>
-                    </div>
-                  </div>
-                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
-                    <div className="px-5 py-4 border-b border-slate-100">
-                      <h2 className="font-semibold text-slate-900">Daftar Kontak</h2>
+                      <button onClick={openAddContact} className="inline-flex items-center gap-2 px-3 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 shrink-0">
+                        <Plus className="h-4 w-4" /> Tambah
+                      </button>
                     </div>
                     <div className="divide-y divide-slate-100">
                       {contacts.map(c => (
@@ -1160,7 +1151,37 @@ export default function AppShell({ tab }: { tab: Tab }) {
             )}
           </main>
 
-                    {aModal && (
+                              {cModal && (
+            <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={cancelEditContact}>
+              <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg" onClick={e=>e.stopPropagation()}>
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-slate-900">{cEditing ? 'Edit Kontak' : 'Tambah Kontak'}</h3>
+                    <p className="text-sm text-slate-500">Data kontak customer/supplier.</p>
+                  </div>
+                  <button onClick={cancelEditContact} className="p-2 rounded hover:bg-slate-100 text-slate-500"><X className="h-4 w-4" /></button>
+                </div>
+                <div className="p-5 space-y-3">
+                  <div><label className="block text-sm font-medium text-slate-700 mb-1">Nama *</label><input value={cForm.name} onChange={e=>setCForm({...cForm,name:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Tipe</label><select value={cForm.type} onChange={e=>setCForm({...cForm,type:e.target.value as any})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><option value="customer">Customer</option><option value="supplier">Supplier</option></select></div>
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Telepon</label><input value={(cForm as any).phone||''} onChange={e=>setCForm({...cForm,phone:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-3">
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Email</label><input value={(cForm as any).email||''} onChange={e=>setCForm({...cForm,email:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Perusahaan</label><input value={(cForm as any).company||''} onChange={e=>setCForm({...cForm,company:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                  </div>
+                  {cErr && <p className="text-sm text-rose-600">{cErr}</p>}
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button onClick={cancelEditContact} className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button onClick={saveContact} disabled={cBusy} className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60">{cBusy?'Menyimpan...':'Simpan'}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
+
+{aModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={cancelEditAccount}>
               <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg" onClick={e=>e.stopPropagation()}>
                 <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
