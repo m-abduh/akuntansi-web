@@ -617,18 +617,12 @@ export default function AppShell({ tab }: { tab: Tab }) {
           <main className="p-4 sm:p-6 space-y-6">
             {tab === 'dashboard' && (
               <>
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <StatCard label="Total Aset" value={formatIDR(totalAsset)} icon={Wallet} tone="bg-teal-50 text-teal-700" sub="Kas + Bank + Piutang + Aset" />
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-4">
+                  <StatCard label="Saldo Kas & Bank" value={formatIDR(cashPosition)} icon={Landmark} tone="bg-sky-50 text-sky-700" sub="Posisi likuid saat ini" />
                   <StatCard label="Pendapatan" value={formatIDR(is.totalRevenue)} icon={TrendingUp} tone="bg-emerald-50 text-emerald-700" sub={periodLabelText} />
                   <StatCard label="Beban" value={formatIDR(is.totalExpense)} icon={TrendingDown} tone="bg-rose-50 text-rose-700" sub={periodLabelText} />
-                  <StatCard label="Laba Bersih" value={formatIDR(is.netIncome)} icon={Landmark} tone="bg-amber-50 text-amber-700" sub={is.netIncome >= 0 ? 'Profit' : 'Rugi'} />
-                </div>
-
-                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
-                  <StatCard label="Saldo Kas & Bank" value={formatIDR(cashPosition)} icon={Landmark} tone="bg-sky-50 text-sky-700" sub="Posisi likuid saat ini" />
-                  <StatCard label="Piutang Usaha" value={formatIDR(receivableBal)} icon={ArrowDownLeft} tone="bg-violet-50 text-violet-700" sub="Belum diterima" />
-                  <StatCard label="Utang Usaha" value={formatIDR(payableBal)} icon={AlertCircle} tone="bg-orange-50 text-orange-700" sub="Kewajiban berjalan" />
-                  <StatCard label="Margin Laba" value={`${margin.toFixed(1)}%`} icon={BarChart3} tone="bg-emerald-50 text-emerald-700" sub={`${txCount} transaksi periode ini`} />
+                  <StatCard label="Laba Bersih" value={formatIDR(is.netIncome)} icon={Wallet} tone="bg-amber-50 text-amber-700" sub={is.netIncome >= 0 ? 'Profit' : 'Rugi'} />
+                  <StatCard label="Margin Laba" value={`${margin.toFixed(1)}%`} icon={BarChart3} tone="bg-teal-50 text-teal-700" sub={`${txCount} transaksi periode ini`} />
                 </div>
 
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
