@@ -1,4 +1,5 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
+import debounce from 'lodash/debounce';
 import { useRouter } from 'next/router';
 import {
   LayoutDashboard, BookOpen, BarChart3, Mic, MicOff, Plus, Trash2,
@@ -99,6 +100,9 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const [mContact, setMContact] = useState('');
   const [mContactOpen, setMContactOpen] = useState(false);
   const [mContactQuery, setMContactQuery] = useState('');
+  const [mContactSearch, setMContactSearch] = useState('');
+  const debouncedContactSearch = useMemo(() => debounce((v: string) => setMContactSearch(v), 500), []);
+  useEffect(() => () => { debouncedContactSearch.cancel(); }, [debouncedContactSearch]);
   const [mDebit, setMDebit] = useState('111');
   const [mCredit, setMCredit] = useState('411');
   const [mAmount, setMAmount] = useState('');
@@ -351,7 +355,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     try {
       const saved = await api.createTransaction(tx);
       setTxs(prev => [...prev, saved]);
-      setMDesc(''); setMAmount(''); setMContact(''); setMContactQuery(''); setMContactOpen(false); setMError('');
+      setMDesc(''); setMAmount(''); setMContact(''); setMContactQuery(''); setMContactSearch(''); setMContactOpen(false); setMError('');
     } catch {
       setMError('Gagal menyimpan ke server.');
     }
@@ -652,35 +656,30 @@ export default function AppShell({ tab }: { tab: Tab }) {
                           <input
                             type="text"
                             value={mContactQuery}
-                            onChange={e => { setMContactQuery(e.target.value); setMContact(''); setMContactOpen(true); }}
-                            onFocus={() => setMContactOpen(true)}
+                            onChange={e => { const v = e.target.value; setMContactQuery(v); setMContact(''); setMContactOpen(true); debouncedContactSearch(v); }}
+                            onFocus={() => { setMContactOpen(true); setMContactSearch(mContactQuery); }}
                             onBlur={() => setTimeout(() => setMContactOpen(false), 150)}
                             placeholder="Cari / pilih kontak..."
                             className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
                           />
                           {mContact && <p className="mt-1 text-xs text-teal-700">Dipilih: {mContact}</p>}
-                          {mContactOpen && (
-                            <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-52 overflow-auto">
-                              <button type="button" onMouseDown={() => { setMContact(''); setMContactQuery(''); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-500 hover:bg-slate-50">-- Tanpa kontak --</button>
-                              {contacts
-                                .filter(c => {
-                                  const q = mContactQuery.toLowerCase().trim();
-                                  if (!q) return true;
-                                  return c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q);
-                                })
-                                .map(c => (
-                                  <button key={c.id} type="button" onMouseDown={() => { setMContact(c.name); setMContactQuery(c.name); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2">
+                          {mContactOpen && (() => {
+                            const q = mContactSearch.toLowerCase().trim();
+                            const filtered = contacts.filter(c => !q || c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q)).slice(0, 5);
+                            return (
+                            <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-auto">
+                              <button type="button" onMouseDown={() => { setMContact(''); setMContactQuery(''); setMContactSearch(''); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-500 hover:bg-slate-50">-- Tanpa kontak --</button>
+                              {filtered.map(c => (
+                                  <button key={c.id} type="button" onMouseDown={() => { setMContact(c.name); setMContactQuery(c.name); setMContactSearch(c.name); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2">
                                     <span className="text-slate-800 truncate">{c.name}</span>
                                     <span className={`text-[11px] px-2 py-0.5 rounded-full shrink-0 ${c.type === 'customer' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{c.type === 'customer' ? 'Customer' : 'Supplier'}</span>
                                   </button>
                                 ))}
-                              {contacts.filter(c => {
-                                const q = mContactQuery.toLowerCase().trim();
-                                if (!q) return true;
-                                return c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q);
-                              }).length === 0 && <div className="px-3 py-2 text-sm text-slate-500">Kontak tidak ditemukan.</div>}
+                              {filtered.length === 0 && <div className="px-3 py-2 text-sm text-slate-500">Kontak tidak ditemukan.</div>}
+                              {q && contacts.filter(c => c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q)).length > 5 && <div className="px-3 py-2 text-xs text-slate-400 border-t border-slate-100">Menampilkan 5 hasil teratas. Persempit pencarian.</div>}
                             </div>
-                          )}
+                            );
+                          })()}
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Akun Debit</label>
