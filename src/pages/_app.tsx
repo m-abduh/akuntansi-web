@@ -7,7 +7,7 @@ import { DataProvider } from '@/lib/data-context';
 import { useAuthStore } from '@/store/auth';
 import { api } from '@/lib/api';
 
-const PUBLIC = ['/login'];
+const PUBLIC = ['/', '/login'];
 
 export default function App({ Component, pageProps }: AppProps) {
   const router = useRouter();
@@ -27,7 +27,6 @@ export default function App({ Component, pageProps }: AppProps) {
     api.me()
       .then((r) => {
         setAuth(token, r.user);
-        if (isPublic) void router.replace('/dashboard');
       })
       .catch(() => {
         clear();
@@ -37,7 +36,7 @@ export default function App({ Component, pageProps }: AppProps) {
   }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const isPublic = PUBLIC.includes(router.pathname);
-  const ready = hydrated && !checking && (isPublic ? !token : !!token && !!user);
+  const ready = hydrated && !checking && (isPublic ? true : !!token && !!user);
 
   return (
     <>
