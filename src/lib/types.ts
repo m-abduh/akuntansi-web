@@ -24,6 +24,7 @@ export interface Transaction {
   description: string;
   category: string;
   contact?: string;
+  contactId?: string;
   lines: JournalLine[];
   source: TxSource;
 }

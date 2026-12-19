@@ -48,17 +48,19 @@ type JournalFormValue = {
   date: string;
   description: string;
   contact: string;
+  contactId?: string;
   debit: string;
   credit: string;
   amount: string;
 };
 
 function ContactPicker({
-  contacts, value, onChange, onAddContact,
+  contacts, value, valueId, onChange, onAddContact,
 }: {
   contacts: Contact[];
   value: string;
-  onChange: (name: string) => void;
+  valueId?: string;
+  onChange: (name: string, id?: string) => void;
   onAddContact: () => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -66,7 +68,7 @@ function ContactPicker({
   const [search, setSearch] = useState(value || '');
   const debounced = useMemo(() => debounce((v: string) => setSearch(v), 500), []);
   useEffect(() => () => { debounced.cancel(); }, [debounced]);
-  useEffect(() => { setQuery(value || ''); setSearch(value || ''); }, [value]);
+  useEffect(() => { setQuery(value || ''); setSearch(value || ''); }, [value, valueId]);
 
   const q = search.toLowerCase().trim();
   const filtered = contacts.filter(c => !q || c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q)).slice(0, 5);
@@ -83,7 +85,7 @@ function ContactPicker({
       <input
         type="text"
         value={query}
-        onChange={e => { const v = e.target.value; setQuery(v); if (!v) onChange(''); debounced(v); setOpen(true); }}
+        onChange={e => { const v = e.target.value; setQuery(v); if (!v) onChange('', ''); debounced(v); setOpen(true); }}
         onFocus={() => { setOpen(true); setSearch(query); }}
         onBlur={() => setTimeout(() => setOpen(false), 150)}
         placeholder="Cari / pilih kontak..."
@@ -92,9 +94,9 @@ function ContactPicker({
       {value && <p className="mt-1 text-xs text-teal-700">Dipilih: {value}</p>}
       {open && (
         <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-60 overflow-auto">
-          <button type="button" onMouseDown={() => { onChange(''); setQuery(''); setSearch(''); setOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-500 hover:bg-slate-50">-- Tanpa kontak --</button>
+          <button type="button" onMouseDown={() => { onChange('', ''); setQuery(''); setSearch(''); setOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-500 hover:bg-slate-50">-- Tanpa kontak --</button>
           {filtered.map(c => (
-            <button key={c.id} type="button" onMouseDown={() => { onChange(c.name); setQuery(c.name); setSearch(c.name); setOpen(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2">
+            <button key={c.id} type="button" onMouseDown={() => { onChange(c.name, c.id); setQuery(c.name); setSearch(c.name); setOpen(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2">
               <span className="text-slate-800 truncate">{c.name}</span>
               <span className={`text-[11px] px-2 py-0.5 rounded-full shrink-0 ${c.type === 'customer' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{c.type === 'customer' ? 'Customer' : 'Supplier'}</span>
             </button>
@@ -138,7 +140,7 @@ function JournalQuickForm({
           <label className="block text-sm font-medium text-slate-700 mb-1">Deskripsi</label>
           <input type="text" value={value.description} onChange={e => set({ description: e.target.value })} placeholder="Contoh: Pembelian ATK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
         </div>
-        <ContactPicker contacts={contacts} value={value.contact} onChange={(name) => set({ contact: name })} onAddContact={onAddContact} />
+        <ContactPicker contacts={contacts} value={value.contact} valueId={value.contactId} onChange={(name, id) => set({ contact: name, contactId: id || '' })} onAddContact={onAddContact} />
       </div>
       <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
         <div>
@@ -217,6 +219,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const [mDate, setMDate] = useState(todayISO());
   const [mDesc, setMDesc] = useState('');
   const [mContact, setMContact] = useState('');
+  const [mContactId, setMContactId] = useState('');
   const [mContactOpen, setMContactOpen] = useState(false);
   const [mContactQuery, setMContactQuery] = useState('');
   const [mContactSearch, setMContactSearch] = useState('');
@@ -465,7 +468,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     const ca = ACCOUNTS_LIST.find(a => a.code === mCredit);
     if (!da || !ca) { setMError('Akun tidak valid.'); return; }
     const tx: Transaction = {
-      id: uid(), ref: nextRef(txs), date: mDate, description: mDesc.trim(), category: (ACCOUNTS_LIST.find(a=>a.code===mDebit)?.name || 'Umum'), contact: mContact || undefined, source: 'manual',
+      id: uid(), ref: nextRef(txs), date: mDate, description: mDesc.trim(), category: (ACCOUNTS_LIST.find(a=>a.code===mDebit)?.name || 'Umum'), contact: mContact || undefined, contactId: mContactId || undefined, source: 'manual',
       lines: [
         { accountCode: da.code, accountName: da.name, debit: amount, credit: 0 },
         { accountCode: ca.code, accountName: ca.name, debit: 0, credit: amount },
@@ -474,7 +477,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     try {
       const saved = await api.createTransaction(tx);
       setTxs(prev => [...prev, saved]);
-      setMDesc(''); setMAmount(''); setMContact(''); setMContactQuery(''); setMContactSearch(''); setMContactOpen(false); setMError('');
+      setMDesc(''); setMAmount(''); setMContact(''); setMContactId(''); setMContactQuery(''); setMContactSearch(''); setMContactOpen(false); setMError('');
     } catch {
       setMError('Gagal menyimpan ke server.');
     }
@@ -751,8 +754,8 @@ export default function AppShell({ tab }: { tab: Tab }) {
                     <p className="text-sm text-slate-500 mt-1">Pilih akun debit/kredit langsung. Tetap masuk ke jurnal dan semua laporan.</p>
                     <div className="mt-4">
                       <JournalQuickForm
-                        value={{ date: mDate, description: mDesc, contact: mContact, debit: mDebit, credit: mCredit, amount: mAmount }}
-                        onChange={(v) => { setMDate(v.date); setMDesc(v.description); setMContact(v.contact); setMDebit(v.debit); setMCredit(v.credit); setMAmount(v.amount); setMContactQuery(v.contact); setMContactSearch(v.contact); }}
+                        value={{ date: mDate, description: mDesc, contact: mContact, contactId: mContactId, debit: mDebit, credit: mCredit, amount: mAmount }}
+                        onChange={(v) => { setMDate(v.date); setMDesc(v.description); setMContact(v.contact); setMContactId(v.contactId || ''); setMDebit(v.debit); setMCredit(v.credit); setMAmount(v.amount); setMContactQuery(v.contact); setMContactSearch(v.contact); }}
                         onSubmit={addManual}
                         submitLabel="Simpan Transaksi"
                         error={mError}
@@ -1324,6 +1327,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
                       date: editTx.date,
                       description: editTx.description,
                       contact: editTx.contact || '',
+                      contactId: (editTx as any).contactId || '',
                       debit: editTx.lines[0]?.accountCode || '111',
                       credit: editTx.lines[1]?.accountCode || '411',
                       amount: String(editTx.lines[0]?.debit || editTx.lines[1]?.credit || ''),
@@ -1337,6 +1341,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
                         date: v.date,
                         description: v.description,
                         contact: v.contact || undefined,
+                        contactId: v.contactId || undefined,
                         category: da?.name || editTx.category || 'Umum',
                         lines: [
                           { accountCode: v.debit, accountName: da?.name || v.debit, debit: amount, credit: 0 },
