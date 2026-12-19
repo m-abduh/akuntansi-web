@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import debounce from 'lodash/debounce';
-import { ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart as RPieChart, Pie, Cell, LineChart, Line } from 'recharts';
+import { ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend, LineChart, Line, BarChart, Bar, Cell } from 'recharts';
 import { useRouter } from 'next/router';
 import {
   LayoutDashboard, BookOpen, BarChart3, Mic, MicOff, Plus, Trash2,
@@ -672,21 +672,23 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
                   <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
                     <div className="px-5 py-4 border-b border-slate-100">
-                      <h2 className="font-semibold text-slate-900">Komposisi Beban</h2>
-                      <p className="text-sm text-slate-500">Periode terpilih</p>
+                      <h2 className="font-semibold text-slate-900">Beban Terbesar</h2>
+                      <p className="text-sm text-slate-500">Top kategori beban periode terpilih</p>
                     </div>
                     <div className="p-5 h-80">
                       {expenseBreakdown.length === 0 ? (
                         <div className="h-full flex items-center justify-center text-sm text-slate-500">Belum ada beban pada periode ini.</div>
                       ) : (
                         <ResponsiveContainer width="100%" height="100%">
-                          <RPieChart>
-                            <Pie data={expenseBreakdown} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
-                              {expenseBreakdown.map((_, i) => <Cell key={i} fill={['#0f766e','#14b8a6','#f59e0b','#f43f5e','#6366f1','#64748b'][i % 6]} />)}
-                            </Pie>
+                          <BarChart data={expenseBreakdown} layout="vertical" margin={{ top: 4, right: 12, left: 8, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" horizontal={false} />
+                            <XAxis type="number" tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v:number)=> v>=1000000 ? (v/1000000).toFixed(1)+'jt' : v>=1000 ? (v/1000).toFixed(0)+'rb' : String(v)} />
+                            <YAxis type="category" dataKey="name" tick={{ fontSize: 12, fill: '#475569' }} width={110} />
                             <Tooltip formatter={(value: any) => formatIDR(Number(value || 0))} />
-                            <Legend />
-                          </RPieChart>
+                            <Bar dataKey="value" name="Beban" radius={[0,4,4,0]} barSize={22}>
+                              {expenseBreakdown.map((_, i) => <Cell key={i} fill={['#0f766e','#14b8a6','#f59e0b','#f43f5e','#6366f1','#64748b'][i % 6]} />)}
+                            </Bar>
+                          </BarChart>
                         </ResponsiveContainer>
                       )}
                     </div>
