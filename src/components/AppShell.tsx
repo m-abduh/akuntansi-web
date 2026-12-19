@@ -643,7 +643,12 @@ export default function AppShell({ tab }: { tab: Tab }) {
                           <input type="text" value={mDesc} onChange={e => setMDesc(e.target.value)} placeholder="Contoh: Pembelian ATK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
                         </div>
                         <div className="relative">
-                          <label className="block text-sm font-medium text-slate-700 mb-1">Kontak (opsional)</label>
+                          <div className="flex items-center justify-between mb-1">
+                            <label className="block text-sm font-medium text-slate-700">Kontak (opsional)</label>
+                            <button type="button" onClick={openAddContact} className="inline-flex items-center gap-1 text-xs font-medium text-teal-700 hover:text-teal-800">
+                              <Plus className="h-3.5 w-3.5" /> Kontak baru
+                            </button>
+                          </div>
                           <input
                             type="text"
                             value={mContactQuery}
