@@ -6,7 +6,7 @@ import {
   LayoutDashboard, BookOpen, BarChart3, Mic, MicOff, Plus, Trash2,
   Sparkles, Wallet, TrendingUp, TrendingDown, Landmark, CheckCircle2, AlertCircle,
   BookMarked, Users, ListTree, Search, Calendar, Printer,
-  ArrowDownLeft, Database, FileText, Pencil, X, LogOut, BadgeDollarSign
+  ArrowDownLeft, Database, FileText, Pencil, X, LogOut, BadgeDollarSign, Building2
 } from 'lucide-react';
 import { api } from '@/lib/api';
 import { Transaction, ACCOUNTS, Contact, JournalLine, Account } from '@/lib/types';
@@ -18,7 +18,7 @@ import { parseVoiceCommand, ParseResult } from '@/lib/ai';
 import { useData } from '@/lib/data-context';
 import { useAuthStore } from '@/store/auth';
 
-export type Tab = 'dashboard' | 'transaksi' | 'jurnal' | 'buku-besar' | 'laporan' | 'kontak' | 'akun';
+export type Tab = 'dashboard' | 'transaksi' | 'jurnal' | 'buku-besar' | 'laporan' | 'kontak' | 'akun' | 'company';
 type ReportTab = 'laba' | 'neraca' | 'modal' | 'arus' | 'saldo';
 
 function uid() { return 't' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); }
@@ -31,6 +31,7 @@ export const tabPath: Record<Tab, string> = {
   laporan: '/reports',
   kontak: '/contacts',
   akun: '/accounts',
+  company: '/company',
 };
 
 const nav: { id: Tab; label: string; icon: React.ElementType }[] = [
@@ -208,13 +209,15 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const clearAuth = useAuthStore((s) => s.clear);
   const [newBizName, setNewBizName] = useState('');
   const [bizBusy, setBizBusy] = useState(false);
+  const [bizErr, setBizErr] = useState('');
+  const [bizEdit, setBizEdit] = useState<{ id: string; name: string } | null>(null);
   const activeBiz = businesses.find((b) => b.id === activeBusinessId) || businesses[0] || null;
   const onLogout = async () => { try { await api.logout(); } finally { clearAuth(); await router.replace('/login'); } };
   const onSwitchBusiness = (id: string) => { setActiveBusiness(id); void reload(); };
   const onCreateBusiness = async () => {
     const name = newBizName.trim();
     if (!name) return;
-    setBizBusy(true);
+    setBizBusy(true); setBizErr('');
     try {
       const b = await api.createBusiness({ name, type: 'business' });
       const next = [...businesses, b];
@@ -222,6 +225,36 @@ export default function AppShell({ tab }: { tab: Tab }) {
       setActiveBusiness(b.id);
       setNewBizName('');
       await reload();
+    } catch (e: any) {
+      setBizErr(e?.response?.data?.message || 'Gagal membuat bisnis.');
+    } finally { setBizBusy(false); }
+  };
+  const openEditBusiness = (b: { id: string; name: string }) => { setBizErr(''); setBizEdit({ id: b.id, name: b.name }); };
+  const saveBusiness = async () => {
+    if (!bizEdit) return;
+    const name = bizEdit.name.trim();
+    if (!name) { setBizErr('Nama bisnis wajib diisi.'); return; }
+    setBizBusy(true); setBizErr('');
+    try {
+      const updated = await api.updateBusiness(bizEdit.id, { name });
+      const next = businesses.map((x) => x.id === bizEdit.id ? { ...x, ...updated, name } : x);
+      setBusinesses(next);
+      setBizEdit(null);
+    } catch (e: any) {
+      setBizErr(e?.response?.data?.message || 'Gagal menyimpan bisnis.');
+    } finally { setBizBusy(false); }
+  };
+  const onDeleteBusiness = async (b: { id: string; name: string }) => {
+    if (!window.confirm('Hapus bisnis "' + b.name + '"? Data bisnis ini bisa ikut terhapus.')) return;
+    setBizBusy(true); setBizErr('');
+    try {
+      await api.deleteBusiness(b.id);
+      const list = await api.listBusinesses();
+      setBusinesses(list);
+      if (activeBusinessId === b.id && list[0]) setActiveBusiness(list[0].id);
+      await reload();
+    } catch (e: any) {
+      setBizErr(e?.response?.data?.message || 'Gagal menghapus bisnis.');
     } finally { setBizBusy(false); }
   };
 
@@ -585,11 +618,12 @@ export default function AppShell({ tab }: { tab: Tab }) {
           <div className="px-6 py-5 border-b border-slate-100">
             <div className="flex items-center gap-3">
               <img src="/icon.svg" alt="Akuntansi" className="h-10 w-10 rounded-xl" />
-              <div>
-                <p className="font-semibold text-slate-900 leading-tight">Akuntansi</p>
-                <p className="text-xs text-slate-500">Keuangan Bisnis</p>
+              <div className="min-w-0">
+                <p className="font-semibold text-slate-900 leading-tight truncate">{activeBiz?.name || 'Pilih Bisnis'}</p>
+                <p className="text-xs text-slate-500 truncate">Bisnis aktif</p>
               </div>
             </div>
+            <button onClick={() => void router.push('/company')} className="mt-3 text-xs text-teal-700 hover:text-teal-800 font-medium">Kelola bisnis / toko →</button>
           </div>
           <nav className="p-3 space-y-1 flex-1 overflow-y-auto">
             {nav.map(item => {
@@ -619,6 +653,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
           <header className="sticky top-0 z-10 bg-white/90 backdrop-blur border-b border-slate-200">
             <div className="px-4 sm:px-6 py-4 flex items-center justify-between gap-4 flex-wrap">
               <div>
+                <p className="text-xs text-teal-700 font-medium">{activeBiz?.name || 'Pilih bisnis'}</p>
                 <h1 className="text-lg sm:text-xl font-semibold text-slate-900">{nav.find(n => n.id === tab)?.label}</h1>
                 <p className="text-sm text-slate-500">Periode: {periodLabelText} &bull; {filteredTxs.length} transaksi</p>
               </div>
@@ -1376,6 +1411,44 @@ export default function AppShell({ tab }: { tab: Tab }) {
                 </div>
               </div>
             )}
+
+            {tab === 'company' && (
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-100">
+                    <h2 className="font-semibold text-slate-900">Bisnis / Toko</h2>
+                    <p className="text-sm text-slate-500">Satu akun bisa punya banyak bisnis, toko, atau outlet. Pilih bisnis aktif untuk memisahkan data.</p>
+                  </div>
+                  <div className="px-5 py-4 border-b border-slate-100">
+                    <div className="flex flex-col sm:flex-row gap-3">
+                      <input value={newBizName} onChange={(e)=>setNewBizName(e.target.value)} placeholder="Nama bisnis / toko baru" className="flex-1 min-w-0 px-3 py-2 rounded-lg border border-slate-300 text-sm" />
+                      <button onClick={onCreateBusiness} disabled={bizBusy || !newBizName.trim()} className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60 shrink-0"><Plus className="h-4 w-4" /> Tambah</button>
+                    </div>
+                    {bizErr && <p className="mt-2 text-sm text-rose-600">{bizErr}</p>}
+                  </div>
+                  <div className="divide-y divide-slate-100">
+                    {businesses.map((b) => (
+                      <div key={b.id} className="px-5 py-3 flex items-center justify-between gap-4">
+                        <div className="min-w-0 flex-1">
+                          <div className="flex items-center gap-2">
+                            <p className="text-sm font-medium text-slate-900 truncate">{b.name}</p>
+                            {b.id === activeBusinessId && <span className="text-[11px] px-2 py-0.5 rounded-full bg-teal-50 text-teal-700 font-medium">Aktif</span>}
+                          </div>
+                          <p className="text-xs text-slate-500">{b.type || 'business'}</p>
+                        </div>
+                        <div className="flex items-center gap-2 shrink-0">
+                          {b.id !== activeBusinessId && <button onClick={()=>onSwitchBusiness(b.id)} className="px-3 py-1.5 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Gunakan</button>}
+                          <button onClick={()=>openEditBusiness(b)} className="p-2 rounded hover:bg-slate-100 text-slate-500" title="Edit nama"><Pencil className="h-4 w-4" /></button>
+                          {businesses.length > 1 && <button onClick={()=>void onDeleteBusiness(b)} className="p-2 rounded hover:bg-rose-50 text-rose-600" title="Hapus"><Trash2 className="h-4 w-4" /></button>}
+                        </div>
+                      </div>
+                    ))}
+                    {businesses.length === 0 && <div className="px-5 py-8 text-center text-sm text-slate-500">Belum ada bisnis.</div>}
+                  </div>
+                </div>
+              </div>
+            )}
+
           </main>
 
                               {cModal && (
@@ -1408,6 +1481,28 @@ export default function AppShell({ tab }: { tab: Tab }) {
             </div>
           )}
 
+
+          {bizEdit && (
+            <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setBizEdit(null)}>
+              <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-md" onClick={e=>e.stopPropagation()}>
+                <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                  <div>
+                    <h3 className="font-semibold text-slate-900">Edit Bisnis / Toko</h3>
+                    <p className="text-sm text-slate-500">Ubah nama bisnis yang tampil di navigasi.</p>
+                  </div>
+                  <button onClick={()=>setBizEdit(null)} className="p-2 rounded hover:bg-slate-100 text-slate-500"><X className="h-4 w-4" /></button>
+                </div>
+                <div className="p-5 space-y-3">
+                  <div><label className="block text-sm font-medium text-slate-700 mb-1">Nama bisnis *</label><input value={bizEdit.name} onChange={e=>setBizEdit({...bizEdit,name:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                  {bizErr && <p className="text-sm text-rose-600">{bizErr}</p>}
+                  <div className="flex justify-end gap-2 pt-2">
+                    <button onClick={()=>setBizEdit(null)} className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Batal</button>
+                    <button onClick={()=>void saveBusiness()} disabled={bizBusy} className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60">{bizBusy?'Menyimpan...':'Simpan'}</button>
+                  </div>
+                </div>
+              </div>
+            </div>
+          )}
 {aModal && (
             <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={cancelEditAccount}>
               <div className="bg-white rounded-xl border border-slate-200 shadow-xl w-full max-w-lg" onClick={e=>e.stopPropagation()}>
@@ -1437,6 +1532,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
               </div>
             </div>
           )}
+
 
 {editTx && (
             <div className="fixed inset-0 z-50 bg-slate-900/40 flex items-center justify-center p-4" onClick={() => setEditTx(null)}>
