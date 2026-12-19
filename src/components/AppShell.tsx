@@ -1,6 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import debounce from 'lodash/debounce';
-import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart as RPieChart, Pie, Cell, AreaChart, Area } from 'recharts';
+import { ResponsiveContainer, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart as RPieChart, Pie, Cell, LineChart, Line } from 'recharts';
 import { useRouter } from 'next/router';
 import {
   LayoutDashboard, BookOpen, BarChart3, Mic, MicOff, Plus, Trash2,
@@ -206,6 +206,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
   const [reportTab, setReportTab] = useState<ReportTab>('laba');
   const [period, setPeriod] = useState('2026-12');
+  const [trendRange, setTrendRange] = useState<'1m'|'3m'|'6m'|'1y'>('6m');
   const [search, setSearch] = useState('');
 
   const [listening, setListening] = useState(false);
@@ -373,13 +374,25 @@ export default function AppShell({ tab }: { tab: Tab }) {
     return Array.from(set).sort().reverse();
   }, [txs]);
 
-  const monthlySeries = useMemo(() => {
-    const map = new Map<string, { month: string; label: string; pendapatan: number; beban: number; laba: number }>();
+  const dailySeries = useMemo(() => {
+    const now = new Date();
+    const from = new Date(now);
+    if (trendRange === '1m') from.setMonth(from.getMonth() - 1);
+    else if (trendRange === '3m') from.setMonth(from.getMonth() - 3);
+    else if (trendRange === '6m') from.setMonth(from.getMonth() - 6);
+    else from.setFullYear(from.getFullYear() - 1);
+    from.setHours(0,0,0,0);
+    const map = new Map<string, { date: string; label: string; pendapatan: number; beban: number; laba: number }>();
     for (const t of txs) {
-      const m = t.date?.slice(0, 7);
-      if (!m) continue;
-      if (!map.has(m)) map.set(m, { month: m, label: m.slice(5) + '/' + m.slice(2,4), pendapatan: 0, beban: 0, laba: 0 });
-      const row = map.get(m)!;
+      const d = t.date;
+      if (!d) continue;
+      const dt = new Date(d + 'T00:00:00');
+      if (isNaN(dt.getTime()) || dt < from) continue;
+      if (!map.has(d)) {
+        const label = dt.toLocaleDateString('id-ID', { day: '2-digit', month: 'short' });
+        map.set(d, { date: d, label, pendapatan: 0, beban: 0, laba: 0 });
+      }
+      const row = map.get(d)!;
       for (const l of t.lines) {
         const acc = ACCOUNTS_LIST.find(a => a.code === l.accountCode);
         if (!acc) continue;
@@ -388,8 +401,8 @@ export default function AppShell({ tab }: { tab: Tab }) {
       }
       row.laba = row.pendapatan - row.beban;
     }
-    return Array.from(map.values()).sort((a,b)=>a.month.localeCompare(b.month)).slice(-6);
-  }, [txs, ACCOUNTS_LIST]);
+    return Array.from(map.values()).sort((a,b)=>a.date.localeCompare(b.date));
+  }, [txs, ACCOUNTS_LIST, trendRange]);
 
   const expenseBreakdown = useMemo(() => {
     return ACCOUNTS_LIST
@@ -626,27 +639,32 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                   <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm">
-                    <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                    <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
                       <div>
                         <h2 className="font-semibold text-slate-900">Pendapatan vs Beban</h2>
-                        <p className="text-sm text-slate-500">Tren 6 bulan terakhir</p>
+                        <p className="text-sm text-slate-500">Tren per tanggal</p>
+                      </div>
+                      <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
+                        {([['1m','1B'],['3m','3B'],['6m','6B'],['1y','1T']] as const).map(([k,label]) => (
+                          <button key={k} onClick={() => setTrendRange(k)} className={`px-2.5 py-1.5 text-xs font-medium rounded-md ${trendRange===k ? 'bg-white text-slate-900 shadow-sm' : 'text-slate-600 hover:text-slate-900'}`}>{label}</button>
+                        ))}
                       </div>
                     </div>
                     <div className="p-5 h-80">
-                      {monthlySeries.length === 0 ? (
+                      {dailySeries.length === 0 ? (
                         <div className="h-full flex items-center justify-center text-sm text-slate-500">Belum ada data transaksi untuk grafik.</div>
                       ) : (
                         <ResponsiveContainer width="100%" height="100%">
-                          <BarChart data={monthlySeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                          <LineChart data={dailySeries} margin={{ top: 8, right: 12, left: 0, bottom: 0 }}>
                             <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                             <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} />
-                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v:number)=> v>=1000000 ? (v/1000000).toFixed(1)+'jt' : v>=1000 ? (v/1000).toFixed(0)+'rb' : String(v)} />
-                            <Tooltip formatter={(value: any) => formatIDR(Number(value || 0))} />
+                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v:number)=> formatIDR(Number(v||0))} width={100} />
+                            <Tooltip formatter={(value: any) => formatIDR(Number(value || 0))} labelFormatter={(label:any, payload:any)=> payload?.[0]?.payload?.date ? formatDate(payload[0].payload.date) : label} />
                             <Legend />
-                            <Bar dataKey="pendapatan" name="Pendapatan" fill="#0f766e" radius={[4,4,0,0]} />
-                            <Bar dataKey="beban" name="Beban" fill="#f43f5e" radius={[4,4,0,0]} />
-                            <Bar dataKey="laba" name="Laba Bersih" fill="#f59e0b" radius={[4,4,0,0]} />
-                          </BarChart>
+                            <Line type="monotone" dataKey="pendapatan" name="Pendapatan" stroke="#0f766e" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                            <Line type="monotone" dataKey="beban" name="Beban" stroke="#f43f5e" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                            <Line type="monotone" dataKey="laba" name="Laba Bersih" stroke="#f59e0b" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} />
+                          </LineChart>
                         </ResponsiveContainer>
                       )}
                     </div>
