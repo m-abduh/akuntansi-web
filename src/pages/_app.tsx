@@ -1,18 +1,55 @@
 ﻿import type { AppProps } from 'next/app';
 import Head from 'next/head';
+import { useEffect, useState } from 'react';
+import { useRouter } from 'next/router';
 import '@/styles/globals.css';
 import { DataProvider } from '@/lib/data-context';
+import { useAuthStore } from '@/store/auth';
+import { api } from '@/lib/api';
+
+const PUBLIC = ['/login'];
 
 export default function App({ Component, pageProps }: AppProps) {
+  const router = useRouter();
+  const { token, user, hydrated, hydrate, setAuth, clear } = useAuthStore();
+  const [checking, setChecking] = useState(true);
+
+  useEffect(() => { hydrate(); }, [hydrate]);
+
+  useEffect(() => {
+    if (!hydrated) return;
+    const isPublic = PUBLIC.includes(router.pathname);
+    if (!token) {
+      setChecking(false);
+      if (!isPublic) void router.replace('/login');
+      return;
+    }
+    api.me()
+      .then((r) => {
+        setAuth(token, r.user);
+        if (isPublic) void router.replace('/dashboard');
+      })
+      .catch(() => {
+        clear();
+        if (!isPublic) void router.replace('/login');
+      })
+      .finally(() => setChecking(false));
+  }, [hydrated]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const isPublic = PUBLIC.includes(router.pathname);
+  const ready = hydrated && !checking && (isPublic ? !token : !!token && !!user);
+
   return (
     <>
       <Head>
-        <title>Akuntansi AI - Voice Accounting</title>
-        <meta name="description" content="Aplikasi akuntansi dengan input suara dan AI" />
+        <title>Akuntansi</title>
+        <meta name="description" content="Aplikasi akuntansi bisnis" />
         <link rel="icon" href="/favicon.ico" />
       </Head>
       <DataProvider>
-        <Component {...pageProps} />
+        {ready ? <Component {...pageProps} /> : (
+          <div className="min-h-screen flex items-center justify-center text-slate-500 text-sm">Memuat...</div>
+        )}
       </DataProvider>
     </>
   );
