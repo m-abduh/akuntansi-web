@@ -1,16 +1,18 @@
 ﻿import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
 import { api } from '@/lib/api';
-import { Transaction, Contact } from '@/lib/types';
+import { Transaction, Contact, Account } from '@/lib/types';
 import { useAuthStore } from '@/store/auth';
 
 export type DataCtx = {
   txs: Transaction[];
   contacts: Contact[];
+  accounts: Account[];
   hydrated: boolean;
   loadError: string;
   reload: () => Promise<void>;
   setTxs: React.Dispatch<React.SetStateAction<Transaction[]>>;
   setContacts: React.Dispatch<React.SetStateAction<Contact[]>>;
+  setAccounts: React.Dispatch<React.SetStateAction<Account[]>>;
 };
 
 const Ctx = createContext<DataCtx | null>(null);
@@ -24,6 +26,7 @@ export function useData() {
 export function DataProvider({ children }: { children: React.ReactNode }) {
   const [txs, setTxs] = useState<Transaction[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
+  const [accounts, setAccounts] = useState<Account[]>([]);
   const [hydrated, setHydrated] = useState(false);
   const [loadError, setLoadError] = useState('');
   const token = useAuthStore((s) => s.token);
@@ -33,20 +36,23 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     if (!token) {
       setTxs([]);
       setContacts([]);
+      setAccounts([]);
       setLoadError('');
       setHydrated(true);
       return;
     }
     setLoadError('');
     try {
-      const [t, c] = await Promise.all([api.transactions(), api.contacts()]);
+      const [t, c, a] = await Promise.all([api.transactions(), api.contacts(), api.getAccounts()]);
       setTxs(t);
       setContacts(c);
+      setAccounts(a);
     } catch (err: any) {
       if (err?.response?.status === 401) return;
       setLoadError('Tidak bisa konek ke server. Pastikan server berjalan.');
       setTxs([]);
       setContacts([]);
+      setAccounts([]);
     } finally {
       setHydrated(true);
     }
@@ -57,6 +63,6 @@ export function DataProvider({ children }: { children: React.ReactNode }) {
     void reload();
   }, [authHydrated, reload]);
 
-  const value = useMemo(() => ({ txs, contacts, hydrated, loadError, reload, setTxs, setContacts }), [txs, contacts, hydrated, loadError, reload]);
+  const value = useMemo(() => ({ txs, contacts, accounts, hydrated, loadError, reload, setTxs, setContacts, setAccounts }), [txs, contacts, accounts, hydrated, loadError, reload]);
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>;
 }

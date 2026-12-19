@@ -1,4 +1,4 @@
-﻿import { Transaction, ACCOUNTS, ACCOUNT_MAP, AccountType, Contact } from './types';
+﻿import { Transaction, ACCOUNTS, ACCOUNT_MAP, AccountType, Contact, Account } from './types';
 
 export function formatIDR(n: number): string {
   return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', maximumFractionDigits: 0 }).format(n);
@@ -30,8 +30,8 @@ export function inPeriod(date: string, period: string): boolean {
   return date.startsWith(period); // YYYY-MM
 }
 
-export function accountBalance(code: string, txs: Transaction[]): number {
-  const acc = ACCOUNT_MAP[code];
+export function accountBalance(code: string, txs: Transaction[], accounts: Account[] = ACCOUNTS): number {
+  const acc = accounts.find(a => a.code === code) || ACCOUNT_MAP[code];
   if (!acc) return 0;
   let debit = 0, credit = 0;
   for (const t of txs) {
@@ -42,24 +42,24 @@ export function accountBalance(code: string, txs: Transaction[]): number {
   return acc.normal === 'debit' ? debit - credit : credit - debit;
 }
 
-export function sumByType(type: AccountType, txs: Transaction[]): number {
-  return ACCOUNTS.filter(a => a.type === type).reduce((s, a) => s + accountBalance(a.code, txs), 0);
+export function sumByType(type: AccountType, txs: Transaction[], accounts: Account[] = ACCOUNTS): number {
+  return accounts.filter(a => a.type === type).reduce((s, a) => s + accountBalance(a.code, txs, accounts), 0);
 }
 
-export function incomeStatement(txs: Transaction[]) {
-  const revenue = ACCOUNTS.filter(a => a.type === 'revenue').map(a => ({ ...a, balance: accountBalance(a.code, txs) })).filter(a => a.balance !== 0);
-  const expense = ACCOUNTS.filter(a => a.type === 'expense').map(a => ({ ...a, balance: accountBalance(a.code, txs) })).filter(a => a.balance !== 0);
+export function incomeStatement(txs: Transaction[], accounts: Account[] = ACCOUNTS) {
+  const revenue = accounts.filter(a => a.type === 'revenue').map(a => ({ ...a, balance: accountBalance(a.code, txs, accounts) })).filter(a => a.balance !== 0);
+  const expense = accounts.filter(a => a.type === 'expense').map(a => ({ ...a, balance: accountBalance(a.code, txs, accounts) })).filter(a => a.balance !== 0);
   const totalRevenue = revenue.reduce((s, a) => s + a.balance, 0);
   const totalExpense = expense.reduce((s, a) => s + a.balance, 0);
   return { revenue, expense, totalRevenue, totalExpense, netIncome: totalRevenue - totalExpense };
 }
 
-export function balanceSheet(txs: Transaction[]) {
-  const assets = ACCOUNTS.filter(a => a.type === 'asset').map(a => ({ ...a, balance: accountBalance(a.code, txs) })).filter(a => a.balance !== 0);
-  const liabilities = ACCOUNTS.filter(a => a.type === 'liability').map(a => ({ ...a, balance: accountBalance(a.code, txs) })).filter(a => a.balance !== 0);
-  const equityBase = ACCOUNTS.filter(a => a.type === 'equity' && a.code !== '312').map(a => ({ ...a, balance: accountBalance(a.code, txs) }));
-  const prive = accountBalance('312', txs);
-  const netIncome = incomeStatement(txs).netIncome;
+export function balanceSheet(txs: Transaction[], accounts: Account[] = ACCOUNTS) {
+  const assets = accounts.filter(a => a.type === 'asset').map(a => ({ ...a, balance: accountBalance(a.code, txs, accounts) })).filter(a => a.balance !== 0);
+  const liabilities = accounts.filter(a => a.type === 'liability').map(a => ({ ...a, balance: accountBalance(a.code, txs, accounts) })).filter(a => a.balance !== 0);
+  const equityBase = accounts.filter(a => a.type === 'equity' && a.code !== '312').map(a => ({ ...a, balance: accountBalance(a.code, txs, accounts) }));
+  const prive = accountBalance('312', txs, accounts);
+  const netIncome = incomeStatement(txs, accounts).netIncome;
   const totalAssets = assets.reduce((s, a) => s + a.balance, 0);
   const totalLiabilities = liabilities.reduce((s, a) => s + a.balance, 0);
   const totalEquity = equityBase.reduce((s, a) => s + a.balance, 0) + netIncome - prive;
@@ -90,8 +90,8 @@ export function cashFlow(txs: Transaction[]) {
   return { operating, investing, financing, net, operatingItems, investingItems, financingItems, beginCash, endCash: beginCash + net };
 }
 
-export function trialBalance(txs: Transaction[]) {
-  const rows = ACCOUNTS.map(a => {
+export function trialBalance(txs: Transaction[], accounts: Account[] = ACCOUNTS) {
+  const rows = accounts.map(a => {
     let debit = 0, credit = 0;
     for (const t of txs) for (const l of t.lines) if (l.accountCode === a.code) { debit += l.debit; credit += l.credit; }
     const bal = a.normal === 'debit' ? debit - credit : credit - debit;
@@ -107,8 +107,8 @@ export function trialBalance(txs: Transaction[]) {
   return { rows, totalDebit, totalCredit };
 }
 
-export function ledgerForAccount(code: string, txs: Transaction[]) {
-  const acc = ACCOUNT_MAP[code];
+export function ledgerForAccount(code: string, txs: Transaction[], accounts: Account[] = ACCOUNTS) {
+  const acc = accounts.find(a => a.code === code) || ACCOUNT_MAP[code];
   const entries: { date: string; ref?: string; description: string; debit: number; credit: number; balance: number }[] = [];
   let balance = 0;
   const sorted = [...txs].sort((a, b) => a.date.localeCompare(b.date) || a.id.localeCompare(b.id));
@@ -123,12 +123,12 @@ export function ledgerForAccount(code: string, txs: Transaction[]) {
   return { account: acc, entries, endingBalance: balance };
 }
 
-export function equityChanges(txs: Transaction[], periodLabel: string) {
-  const modalAwal = accountBalance('311', txs.filter(t => t.category.toLowerCase().includes('modal') && t.description.toLowerCase().includes('awal')));
-  const modalAll = accountBalance('311', txs);
+export function equityChanges(txs: Transaction[], periodLabel: string, accounts: Account[] = ACCOUNTS) {
+  const modalAwal = accountBalance('311', txs.filter(t => t.category.toLowerCase().includes('modal') && t.description.toLowerCase().includes('awal')), accounts);
+  const modalAll = accountBalance('311', txs, accounts);
   const additional = modalAll - modalAwal;
-  const netIncome = incomeStatement(txs).netIncome;
-  const prive = accountBalance('312', txs);
+  const netIncome = incomeStatement(txs, accounts).netIncome;
+  const prive = accountBalance('312', txs, accounts);
   const ending = modalAll + netIncome - prive;
   return { periodLabel, modalAwal: modalAll - additional, additional, netIncome, prive, ending, modalAll };
 }

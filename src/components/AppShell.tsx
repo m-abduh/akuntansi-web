@@ -7,7 +7,7 @@ import {
   ArrowDownLeft, Database, FileText, Pencil, X, LogOut
 } from 'lucide-react';
 import { api } from '@/lib/api';
-import { Transaction, ACCOUNTS, Contact, JournalLine } from '@/lib/types';
+import { Transaction, ACCOUNTS, Contact, JournalLine, Account } from '@/lib/types';
 import {
   formatIDR, todayISO, sumByType, incomeStatement, balanceSheet, cashFlow, trialBalance,
   accountBalance, ledgerForAccount, equityChanges, receivables, payables, nextRef, inPeriod, monthLabel
@@ -77,7 +77,8 @@ function formatDate(iso: string) {
 export default function AppShell({ tab }: { tab: Tab }) {
   const router = useRouter();
   const go = (t: Tab) => { void router.push(tabPath[t]); };
-  const { txs, setTxs, contacts, setContacts, hydrated, loadError, reload } = useData();
+  const { txs, setTxs, contacts, setContacts, accounts, setAccounts, hydrated, loadError, reload } = useData();
+  const ACCOUNTS_LIST = accounts.length ? accounts : ACCOUNTS;
   const user = useAuthStore((s) => s.user);
   const clearAuth = useAuthStore((s) => s.clear);
   const onLogout = async () => { try { await api.logout(); } finally { clearAuth(); await router.replace('/login'); } };
@@ -105,6 +106,69 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const [editTx, setEditTx] = useState<Transaction | null>(null);
   const [editErr, setEditErr] = useState('');
 
+  const [cForm, setCForm] = useState<Contact>({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any);
+  const [cEditing, setCEditing] = useState<string | null>(null);
+  const [cErr, setCErr] = useState('');
+  const [cBusy, setCBusy] = useState(false);
+
+  const [aForm, setAForm] = useState<Account>({ code:'', name:'', type:'asset', normal:'debit', subgroup:'' });
+  const [aEditing, setAEditing] = useState<string | null>(null);
+  const [aErr, setAErr] = useState('');
+  const [aBusy, setABusy] = useState(false);
+
+  const cryptoRandom = () => 'c' + Math.random().toString(36).slice(2,10);
+
+
+  const saveContact = async () => {
+    setCErr('');
+    if (!cForm.name.trim()) { setCErr('Nama wajib diisi.'); return; }
+    setCBusy(true);
+    try {
+      if (cEditing) {
+        const updated = await api.updateContact(cEditing, cForm);
+        setContacts(prev => prev.map(x => x.id === cEditing ? { ...x, ...updated } : x));
+      } else {
+        const created = await api.createContact({ ...cForm, id: cForm.id || cryptoRandom() });
+        setContacts(prev => [...prev, created].sort((a,b)=>a.name.localeCompare(b.name)));
+      }
+      setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any);
+      setCEditing(null);
+    } catch (e:any) { setCErr(e?.response?.data?.message || 'Gagal menyimpan kontak.'); }
+    finally { setCBusy(false); }
+  };
+  const startEditContact = (c: Contact) => { setCEditing(c.id); setCForm({ ...c }); setCErr(''); };
+  const cancelEditContact = () => { setCEditing(null); setCForm({ id:'', name:'', type:'customer', phone:'', email:'', address:'', company:'', notes:'' } as any); setCErr(''); };
+  const deleteContact = async (id: string) => {
+    if (!confirm('Hapus kontak ini?')) return;
+    try { await api.deleteContact(id); setContacts(prev => prev.filter(x => x.id !== id)); if (cEditing===id) cancelEditContact(); }
+    catch (e:any) { alert(e?.response?.data?.message || 'Gagal menghapus kontak.'); }
+  };
+
+  const saveAccount = async () => {
+    setAErr('');
+    if (!aForm.code.trim() || !aForm.name.trim()) { setAErr('Kode dan nama akun wajib diisi.'); return; }
+    setABusy(true);
+    try {
+      if (aEditing) {
+        const updated = await api.updateAccount(aEditing, aForm);
+        setAccounts(prev => prev.map(x => x.code === aEditing ? { ...x, ...updated } : x).sort((x,y)=>x.code.localeCompare(y.code)));
+      } else {
+        const created = await api.createAccount(aForm);
+        setAccounts(prev => [...prev.filter(x=>x.code!==created.code), created].sort((x,y)=>x.code.localeCompare(y.code)));
+      }
+      setAForm({ code:'', name:'', type:'asset', normal:'debit', subgroup:'' });
+      setAEditing(null);
+    } catch (e:any) { setAErr(e?.response?.data?.message || 'Gagal menyimpan akun.'); }
+    finally { setABusy(false); }
+  };
+  const startEditAccount = (a: Account) => { setAEditing(a.code); setAForm({ ...a }); setAErr(''); };
+  const cancelEditAccount = () => { setAEditing(null); setAForm({ code:'', name:'', type:'asset', normal:'debit', subgroup:'' }); setAErr(''); };
+  const deleteAccount = async (code: string) => {
+    if (!confirm('Hapus akun ini?')) return;
+    try { await api.deleteAccount(code); setAccounts(prev => prev.filter(x => x.code !== code)); if (aEditing===code) cancelEditAccount(); }
+    catch (e:any) { alert(e?.response?.data?.message || 'Gagal menghapus akun.'); }
+  };
+
   const openEdit = (t: Transaction) => {
     setEditErr('');
     setEditTx(JSON.parse(JSON.stringify(t)));
@@ -113,7 +177,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     const main = lines.find(l => l.debit > 0 && l.accountCode !== '111' && l.accountCode !== '112')
       || lines.find(l => l.credit > 0 && l.accountCode !== '111' && l.accountCode !== '112')
       || lines[0];
-    const acc = ACCOUNTS.find(a => a.code === main?.accountCode);
+    const acc = ACCOUNTS_LIST.find(a => a.code === main?.accountCode);
     return acc?.name || 'Umum';
   };
 
@@ -139,7 +203,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     setEditTx({ ...editTx, lines, category: deriveCategory(lines) });
   };
   const setEditLineAccount = (idx: number, code: string) => {
-    const a = ACCOUNTS.find(x=>x.code===code);
+    const a = ACCOUNTS_LIST.find(x=>x.code===code);
     setEditLine(idx, { accountCode: code, accountName: a?.name || code });
   };
 
@@ -158,16 +222,16 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
   const allForReports = useMemo(() => txs.filter(t => inPeriod(t.date, period)), [txs, period]);
 
-  const is = incomeStatement(allForReports);
-  const bs = balanceSheet(allForReports);
+  const is = incomeStatement(allForReports, ACCOUNTS_LIST);
+  const bs = balanceSheet(allForReports, ACCOUNTS_LIST);
   const cf = cashFlow(allForReports);
-  const tb = trialBalance(allForReports);
+  const tb = trialBalance(allForReports, ACCOUNTS_LIST);
   const eq = equityChanges(allForReports, period === 'all' ? 'Semua Periode' : monthLabel(period + '-01'));
   const ar = receivables(allForReports, contacts);
   const ap = payables(allForReports);
   const totalAsset = sumByType('asset', allForReports);
   const recent = [...filteredTxs].sort((a, b) => b.date.localeCompare(a.date) || b.id.localeCompare(a.id)).slice(0, 8);
-  const ledger = ledgerForAccount(ledgerAccount, allForReports);
+  const ledger = ledgerForAccount(ledgerAccount, allForReports, ACCOUNTS_LIST);
 
   const periods = useMemo(() => {
     const set = new Set<string>();
@@ -266,11 +330,11 @@ export default function AppShell({ tab }: { tab: Tab }) {
     if (!mDesc.trim()) { setMError('Deskripsi wajib diisi.'); return; }
     if (!amount || amount <= 0) { setMError('Nominal tidak valid.'); return; }
     if (mDebit === mCredit) { setMError('Akun debit dan kredit tidak boleh sama.'); return; }
-    const da = ACCOUNTS.find(a => a.code === mDebit);
-    const ca = ACCOUNTS.find(a => a.code === mCredit);
+    const da = ACCOUNTS_LIST.find(a => a.code === mDebit);
+    const ca = ACCOUNTS_LIST.find(a => a.code === mCredit);
     if (!da || !ca) { setMError('Akun tidak valid.'); return; }
     const tx: Transaction = {
-      id: uid(), ref: nextRef(txs), date: mDate, description: mDesc.trim(), category: (ACCOUNTS.find(a=>a.code===mDebit)?.name || 'Umum'), contact: mContact || undefined, source: 'manual',
+      id: uid(), ref: nextRef(txs), date: mDate, description: mDesc.trim(), category: (ACCOUNTS_LIST.find(a=>a.code===mDebit)?.name || 'Umum'), contact: mContact || undefined, source: 'manual',
       lines: [
         { accountCode: da.code, accountName: da.name, debit: amount, credit: 0 },
         { accountCode: ca.code, accountName: ca.name, debit: 0, credit: amount },
@@ -579,13 +643,13 @@ export default function AppShell({ tab }: { tab: Tab }) {
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Akun Debit</label>
                           <select value={mDebit} onChange={e => setMDebit(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                            {ACCOUNTS.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
+                            {ACCOUNTS_LIST.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
                           </select>
                         </div>
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Akun Kredit</label>
                           <select value={mCredit} onChange={e => setMCredit(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
-                            {ACCOUNTS.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
+                            {ACCOUNTS_LIST.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
                           </select>
                         </div>
                       </div>
@@ -700,8 +764,8 @@ export default function AppShell({ tab }: { tab: Tab }) {
                 <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-4">
                   <h2 className="font-semibold text-slate-900 mb-3">Pilih Akun</h2>
                   <div className="space-y-1 max-h-[70vh] overflow-auto">
-                    {ACCOUNTS.map(a => {
-                      const bal = accountBalance(a.code, allForReports);
+                    {ACCOUNTS_LIST.map(a => {
+                      const bal = accountBalance(a.code, allForReports, ACCOUNTS_LIST);
                       const active = ledgerAccount === a.code;
                       return (
                         <button key={a.code} onClick={() => setLedgerAccount(a.code)} className={`w-full text-left px-3 py-2 rounded-lg text-sm ${active ? 'bg-teal-50 text-teal-800 border border-teal-200' : 'hover:bg-slate-50 text-slate-700'}`}>
@@ -964,21 +1028,45 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
             {tab === 'kontak' && (
               <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
-                <div className="xl:col-span-1 bg-white rounded-xl border border-slate-200 shadow-sm">
-                  <div className="px-5 py-4 border-b border-slate-100">
-                    <h2 className="font-semibold text-slate-900">Daftar Kontak</h2>
-                    <p className="text-sm text-slate-500">Customer & supplier.</p>
-                  </div>
-                  <div className="divide-y divide-slate-100">
-                    {contacts.map(c => (
-                      <div key={c.id} className="px-5 py-3 flex items-center justify-between">
-                        <div>
-                          <p className="text-sm font-medium text-slate-900">{c.name}</p>
-                          <p className="text-xs text-slate-500">{c.phone || '-'}</p>
-                        </div>
-                        <span className={`text-xs px-2 py-1 rounded-full ${c.type === 'customer' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{c.type}</span>
+                <div className="xl:col-span-1 space-y-4">
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div className="px-5 py-4 border-b border-slate-100">
+                      <h2 className="font-semibold text-slate-900">{cEditing ? 'Edit Kontak' : 'Tambah Kontak'}</h2>
+                      <p className="text-sm text-slate-500">Customer & supplier.</p>
+                    </div>
+                    <div className="p-5 space-y-3">
+                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Nama *</label><input value={cForm.name} onChange={e=>setCForm({...cForm,name:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Tipe</label><select value={cForm.type} onChange={e=>setCForm({...cForm,type:e.target.value as any})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><option value="customer">Customer</option><option value="supplier">Supplier</option></select></div>
+                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Telepon</label><input value={(cForm as any).phone||''} onChange={e=>setCForm({...cForm,phone:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Email</label><input value={(cForm as any).email||''} onChange={e=>setCForm({...cForm,email:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                      <div><label className="block text-sm font-medium text-slate-700 mb-1">Perusahaan</label><input value={(cForm as any).company||''} onChange={e=>setCForm({...cForm,company:e.target.value} as any)} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                      {cErr && <p className="text-sm text-rose-600">{cErr}</p>}
+                      <div className="flex gap-2">
+                        <button onClick={saveContact} disabled={cBusy} className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60">{cBusy?'Menyimpan...':(cEditing?'Simpan':'Tambah')}</button>
+                        {cEditing && <button onClick={cancelEditContact} className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Batal</button>}
                       </div>
-                    ))}
+                    </div>
+                  </div>
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div className="px-5 py-4 border-b border-slate-100">
+                      <h2 className="font-semibold text-slate-900">Daftar Kontak</h2>
+                    </div>
+                    <div className="divide-y divide-slate-100">
+                      {contacts.map(c => (
+                        <div key={c.id} className="px-5 py-3 flex items-center justify-between gap-3">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-slate-900 truncate">{c.name}</p>
+                            <p className="text-xs text-slate-500 truncate">{(c as any).email || c.phone || '-'}</p>
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className={`text-xs px-2 py-1 rounded-full ${c.type === 'customer' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{c.type}</span>
+                            <button onClick={()=>startEditContact(c)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500"><Pencil className="h-4 w-4" /></button>
+                            <button onClick={()=>deleteContact(c.id)} className="p-1.5 rounded hover:bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4" /></button>
+                          </div>
+                        </div>
+                      ))}
+                      {contacts.length===0 && <div className="px-5 py-8 text-center text-sm text-slate-500">Belum ada kontak.</div>}
+                    </div>
                   </div>
                 </div>
                 <div className="xl:col-span-2 space-y-6">
@@ -1019,39 +1107,63 @@ export default function AppShell({ tab }: { tab: Tab }) {
             )}
 
             {tab === 'akun' && (
-              <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
-                <div className="px-5 py-4 border-b border-slate-100">
-                  <h2 className="font-semibold text-slate-900">Daftar Akun (Chart of Accounts)</h2>
-                  <p className="text-sm text-slate-500">Akun standar bisnis jasa/dagang. Saldo dihitung dari jurnal periode terpilih.</p>
+              <div className="space-y-6">
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+                  <div className="px-5 py-4 border-b border-slate-100">
+                    <h2 className="font-semibold text-slate-900">{aEditing ? 'Edit Akun' : 'Tambah Akun'}</h2>
+                    <p className="text-sm text-slate-500">Chart of Accounts. Saldo dihitung dari jurnal.</p>
+                  </div>
+                  <div className="p-5 grid grid-cols-1 md:grid-cols-5 gap-3 items-end">
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Kode *</label><input value={aForm.code} onChange={e=>setAForm({...aForm,code:e.target.value})} disabled={!!aEditing} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm disabled:bg-slate-50" /></div>
+                    <div className="md:col-span-2"><label className="block text-sm font-medium text-slate-700 mb-1">Nama Akun *</label><input value={aForm.name} onChange={e=>setAForm({...aForm,name:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Tipe</label><select value={aForm.type} onChange={e=>setAForm({...aForm,type:e.target.value as any})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><option value="asset">Aset</option><option value="liability">Liabilitas</option><option value="equity">Ekuitas</option><option value="revenue">Pendapatan</option><option value="expense">Beban</option></select></div>
+                    <div><label className="block text-sm font-medium text-slate-700 mb-1">Saldo Normal</label><select value={aForm.normal} onChange={e=>setAForm({...aForm,normal:e.target.value as any})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm"><option value="debit">Debit</option><option value="credit">Kredit</option></select></div>
+                    <div className="md:col-span-2"><label className="block text-sm font-medium text-slate-700 mb-1">Subgrup</label><input value={aForm.subgroup||''} onChange={e=>setAForm({...aForm,subgroup:e.target.value})} className="w-full px-3 py-2 rounded-lg border border-slate-300 text-sm" /></div>
+                    <div className="flex gap-2 md:col-span-3">
+                      <button onClick={saveAccount} disabled={aBusy} className="px-4 py-2 rounded-lg bg-teal-700 text-white text-sm font-medium hover:bg-teal-800 disabled:opacity-60">{aBusy?'Menyimpan...':(aEditing?'Simpan':'Tambah Akun')}</button>
+                      {aEditing && <button onClick={cancelEditAccount} className="px-4 py-2 rounded-lg border border-slate-300 text-sm text-slate-700 hover:bg-slate-50">Batal</button>}
+                      {aErr && <p className="text-sm text-rose-600 self-center">{aErr}</p>}
+                    </div>
+                  </div>
                 </div>
-                <div className="overflow-x-auto">
-                  <table className="w-full text-sm">
-                    <thead className="bg-slate-50 text-slate-600">
-                      <tr>
-                        <th className="text-left px-5 py-3 font-medium">Kode</th>
-                        <th className="text-left px-5 py-3 font-medium">Nama Akun</th>
-                        <th className="text-left px-5 py-3 font-medium">Tipe</th>
-                        <th className="text-left px-5 py-3 font-medium">Subgrup</th>
-                        <th className="text-left px-5 py-3 font-medium">Saldo Normal</th>
-                        <th className="text-right px-5 py-3 font-medium">Saldo</th>
-                      </tr>
-                    </thead>
-                    <tbody className="divide-y divide-slate-100">
-                      {ACCOUNTS.map(a => {
-                        const bal = accountBalance(a.code, allForReports);
-                        return (
-                          <tr key={a.code} className="hover:bg-slate-50/50">
-                            <td className="px-5 py-3 text-slate-600 font-mono">{a.code}</td>
-                            <td className="px-5 py-3 text-slate-900">{a.name}</td>
-                            <td className="px-5 py-3 text-slate-600 capitalize">{a.type}</td>
-                            <td className="px-5 py-3 text-slate-600">{a.subgroup}</td>
-                            <td className="px-5 py-3 text-slate-600 capitalize">{a.normal}</td>
-                            <td className={`px-5 py-3 text-right font-medium ${bal !== 0 ? 'text-slate-900' : 'text-slate-400'}`}>{bal !== 0 ? formatIDR(bal) : '-'}</td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
+                <div className="bg-white rounded-xl border border-slate-200 shadow-sm overflow-hidden">
+                  <div className="px-5 py-4 border-b border-slate-100">
+                    <h2 className="font-semibold text-slate-900">Daftar Akun (Chart of Accounts)</h2>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-sm">
+                      <thead className="bg-slate-50 text-slate-600">
+                        <tr>
+                          <th className="text-left px-5 py-3 font-medium">Kode</th>
+                          <th className="text-left px-5 py-3 font-medium">Nama Akun</th>
+                          <th className="text-left px-5 py-3 font-medium">Tipe</th>
+                          <th className="text-left px-5 py-3 font-medium">Subgrup</th>
+                          <th className="text-left px-5 py-3 font-medium">Normal</th>
+                          <th className="text-right px-5 py-3 font-medium">Saldo</th>
+                          <th className="text-right px-5 py-3 font-medium">Aksi</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {ACCOUNTS_LIST.map(a => {
+                          const bal = accountBalance(a.code, allForReports, ACCOUNTS_LIST);
+                          return (
+                            <tr key={a.code} className="hover:bg-slate-50/50">
+                              <td className="px-5 py-3 text-slate-600 font-mono">{a.code}</td>
+                              <td className="px-5 py-3 text-slate-900">{a.name}</td>
+                              <td className="px-5 py-3 text-slate-600 capitalize">{a.type}</td>
+                              <td className="px-5 py-3 text-slate-600">{a.subgroup}</td>
+                              <td className="px-5 py-3 text-slate-600 capitalize">{a.normal}</td>
+                              <td className={`px-5 py-3 text-right font-medium ${bal !== 0 ? 'text-slate-900' : 'text-slate-400'}`}>{bal !== 0 ? formatIDR(bal) : '-'}</td>
+                              <td className="px-5 py-3 text-right">
+                                <button onClick={()=>startEditAccount(a)} className="p-1.5 rounded hover:bg-slate-100 text-slate-500 mr-1"><Pencil className="h-4 w-4 inline" /></button>
+                                <button onClick={()=>deleteAccount(a.code)} className="p-1.5 rounded hover:bg-rose-50 text-rose-600"><Trash2 className="h-4 w-4 inline" /></button>
+                              </td>
+                            </tr>
+                          );
+                        })}
+                      </tbody>
+                    </table>
+                  </div>
                 </div>
               </div>
             )}
@@ -1082,7 +1194,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
                           <tr key={idx}>
                             <td className="px-3 py-2">
                               <select value={l.accountCode} onChange={e=>setEditLineAccount(idx, e.target.value)} className="w-full px-2 py-2 rounded border border-slate-300 text-sm">
-                                {ACCOUNTS.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
+                                {ACCOUNTS_LIST.map(a => <option key={a.code} value={a.code}>{a.code} - {a.name}</option>)}
                               </select>
                             </td>
                             <td className="px-3 py-2"><input type="number" min="0" value={l.debit || ''} onChange={e=>setEditLine(idx,{debit:Number(e.target.value)||0})} className="w-full px-2 py-2 rounded border border-slate-300 text-sm text-right" /></td>
