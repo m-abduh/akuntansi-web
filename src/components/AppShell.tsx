@@ -97,6 +97,8 @@ export default function AppShell({ tab }: { tab: Tab }) {
   const [mDate, setMDate] = useState(todayISO());
   const [mDesc, setMDesc] = useState('');
   const [mContact, setMContact] = useState('');
+  const [mContactOpen, setMContactOpen] = useState(false);
+  const [mContactQuery, setMContactQuery] = useState('');
   const [mDebit, setMDebit] = useState('111');
   const [mCredit, setMCredit] = useState('411');
   const [mAmount, setMAmount] = useState('');
@@ -349,7 +351,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
     try {
       const saved = await api.createTransaction(tx);
       setTxs(prev => [...prev, saved]);
-      setMDesc(''); setMAmount(''); setMContact(''); setMError('');
+      setMDesc(''); setMAmount(''); setMContact(''); setMContactQuery(''); setMContactOpen(false); setMError('');
     } catch {
       setMError('Gagal menyimpan ke server.');
     }
@@ -640,12 +642,41 @@ export default function AppShell({ tab }: { tab: Tab }) {
                           <label className="block text-sm font-medium text-slate-700 mb-1">Deskripsi</label>
                           <input type="text" value={mDesc} onChange={e => setMDesc(e.target.value)} placeholder="Contoh: Pembelian ATK" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
                         </div>
-                        <div>
+                        <div className="relative">
                           <label className="block text-sm font-medium text-slate-700 mb-1">Kontak (opsional)</label>
-                          <input type="text" value={mContact} onChange={e => setMContact(e.target.value)} placeholder="Nama customer/supplier" className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+                          <input
+                            type="text"
+                            value={mContactQuery}
+                            onChange={e => { setMContactQuery(e.target.value); setMContact(''); setMContactOpen(true); }}
+                            onFocus={() => setMContactOpen(true)}
+                            onBlur={() => setTimeout(() => setMContactOpen(false), 150)}
+                            placeholder="Cari / pilih kontak..."
+                            className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500"
+                          />
+                          {mContact && <p className="mt-1 text-xs text-teal-700">Dipilih: {mContact}</p>}
+                          {mContactOpen && (
+                            <div className="absolute z-20 mt-1 w-full bg-white border border-slate-200 rounded-lg shadow-lg max-h-52 overflow-auto">
+                              <button type="button" onMouseDown={() => { setMContact(''); setMContactQuery(''); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm text-slate-500 hover:bg-slate-50">-- Tanpa kontak --</button>
+                              {contacts
+                                .filter(c => {
+                                  const q = mContactQuery.toLowerCase().trim();
+                                  if (!q) return true;
+                                  return c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q);
+                                })
+                                .map(c => (
+                                  <button key={c.id} type="button" onMouseDown={() => { setMContact(c.name); setMContactQuery(c.name); setMContactOpen(false); }} className="w-full text-left px-3 py-2 text-sm hover:bg-slate-50 flex items-center justify-between gap-2">
+                                    <span className="text-slate-800 truncate">{c.name}</span>
+                                    <span className={`text-[11px] px-2 py-0.5 rounded-full shrink-0 ${c.type === 'customer' ? 'bg-emerald-50 text-emerald-700' : 'bg-amber-50 text-amber-700'}`}>{c.type === 'customer' ? 'Customer' : 'Supplier'}</span>
+                                  </button>
+                                ))}
+                              {contacts.filter(c => {
+                                const q = mContactQuery.toLowerCase().trim();
+                                if (!q) return true;
+                                return c.name.toLowerCase().includes(q) || (c.type||'').toLowerCase().includes(q) || ((c as any).company||'').toLowerCase().includes(q);
+                              }).length === 0 && <div className="px-3 py-2 text-sm text-slate-500">Kontak tidak ditemukan.</div>}
+                            </div>
+                          )}
                         </div>
-                      </div>
-                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                         <div>
                           <label className="block text-sm font-medium text-slate-700 mb-1">Akun Debit</label>
                           <select value={mDebit} onChange={e => setMDebit(e.target.value)} className="w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500">
