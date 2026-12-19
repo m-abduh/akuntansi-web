@@ -1,5 +1,6 @@
 ﻿import React, { useEffect, useMemo, useState } from 'react';
 import debounce from 'lodash/debounce';
+import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart as RPieChart, Pie, Cell, AreaChart, Area } from 'recharts';
 import { useRouter } from 'next/router';
 import {
   LayoutDashboard, BookOpen, BarChart3, Mic, MicOff, Plus, Trash2,
@@ -374,6 +375,39 @@ export default function AppShell({ tab }: { tab: Tab }) {
     return Array.from(set).sort().reverse();
   }, [txs]);
 
+  const monthlySeries = useMemo(() => {
+    const map = new Map<string, { month: string; label: string; pendapatan: number; beban: number; laba: number }>();
+    for (const t of txs) {
+      const m = t.date?.slice(0, 7);
+      if (!m) continue;
+      if (!map.has(m)) map.set(m, { month: m, label: m.slice(5) + '/' + m.slice(2,4), pendapatan: 0, beban: 0, laba: 0 });
+      const row = map.get(m)!;
+      for (const l of t.lines) {
+        const acc = ACCOUNTS_LIST.find(a => a.code === l.accountCode);
+        if (!acc) continue;
+        if (acc.type === 'revenue') row.pendapatan += Number(l.credit || 0) - Number(l.debit || 0);
+        if (acc.type === 'expense') row.beban += Number(l.debit || 0) - Number(l.credit || 0);
+      }
+      row.laba = row.pendapatan - row.beban;
+    }
+    return Array.from(map.values()).sort((a,b)=>a.month.localeCompare(b.month)).slice(-6);
+  }, [txs, ACCOUNTS_LIST]);
+
+  const expenseBreakdown = useMemo(() => {
+    return ACCOUNTS_LIST
+      .filter(a => a.type === 'expense')
+      .map(a => ({ name: a.name, value: accountBalance(a.code, allForReports, ACCOUNTS_LIST) }))
+      .filter(x => x.value > 0)
+      .sort((a,b)=>b.value-a.value)
+      .slice(0, 6);
+  }, [allForReports, ACCOUNTS_LIST]);
+
+  const cashPosition = accountBalance('111', allForReports, ACCOUNTS_LIST) + accountBalance('112', allForReports, ACCOUNTS_LIST);
+  const receivableBal = accountBalance('113', allForReports, ACCOUNTS_LIST);
+  const payableBal = accountBalance('211', allForReports, ACCOUNTS_LIST);
+  const margin = is.totalRevenue > 0 ? (is.netIncome / is.totalRevenue) * 100 : 0;
+  const txCount = allForReports.length;
+
   const parseWithAI = async (text: string): Promise<ParseResult> => {
     try {
       const r = await api.aiParse(text);
@@ -590,6 +624,64 @@ export default function AppShell({ tab }: { tab: Tab }) {
                   <StatCard label="Laba Bersih" value={formatIDR(is.netIncome)} icon={Landmark} tone="bg-amber-50 text-amber-700" sub={is.netIncome >= 0 ? 'Profit' : 'Rugi'} />
                 </div>
 
+                <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-4">
+                  <StatCard label="Saldo Kas & Bank" value={formatIDR(cashPosition)} icon={Landmark} tone="bg-sky-50 text-sky-700" sub="Posisi likuid saat ini" />
+                  <StatCard label="Piutang Usaha" value={formatIDR(receivableBal)} icon={ArrowDownLeft} tone="bg-violet-50 text-violet-700" sub="Belum diterima" />
+                  <StatCard label="Utang Usaha" value={formatIDR(payableBal)} icon={AlertCircle} tone="bg-orange-50 text-orange-700" sub="Kewajiban berjalan" />
+                  <StatCard label="Margin Laba" value={`${margin.toFixed(1)}%`} icon={BarChart3} tone="bg-emerald-50 text-emerald-700" sub={`${txCount} transaksi periode ini`} />
+                </div>
+
+                <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+                  <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+                      <div>
+                        <h2 className="font-semibold text-slate-900">Pendapatan vs Beban</h2>
+                        <p className="text-sm text-slate-500">Tren 6 bulan terakhir</p>
+                      </div>
+                    </div>
+                    <div className="p-5 h-80">
+                      {monthlySeries.length === 0 ? (
+                        <div className="h-full flex items-center justify-center text-sm text-slate-500">Belum ada data transaksi untuk grafik.</div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <BarChart data={monthlySeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                            <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                            <XAxis dataKey="label" tick={{ fontSize: 12, fill: '#64748b' }} />
+                            <YAxis tick={{ fontSize: 12, fill: '#64748b' }} tickFormatter={(v:number)=> v>=1000000 ? (v/1000000).toFixed(1)+'jt' : v>=1000 ? (v/1000).toFixed(0)+'rb' : String(v)} />
+                            <Tooltip formatter={(value: any) => formatIDR(Number(value || 0))} />
+                            <Legend />
+                            <Bar dataKey="pendapatan" name="Pendapatan" fill="#0f766e" radius={[4,4,0,0]} />
+                            <Bar dataKey="beban" name="Beban" fill="#f43f5e" radius={[4,4,0,0]} />
+                            <Bar dataKey="laba" name="Laba Bersih" fill="#f59e0b" radius={[4,4,0,0]} />
+                          </BarChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
+                  </div>
+
+                  <div className="bg-white rounded-xl border border-slate-200 shadow-sm">
+                    <div className="px-5 py-4 border-b border-slate-100">
+                      <h2 className="font-semibold text-slate-900">Komposisi Beban</h2>
+                      <p className="text-sm text-slate-500">Periode terpilih</p>
+                    </div>
+                    <div className="p-5 h-80">
+                      {expenseBreakdown.length === 0 ? (
+                        <div className="h-full flex items-center justify-center text-sm text-slate-500">Belum ada beban pada periode ini.</div>
+                      ) : (
+                        <ResponsiveContainer width="100%" height="100%">
+                          <RPieChart>
+                            <Pie data={expenseBreakdown} dataKey="value" nameKey="name" innerRadius={55} outerRadius={90} paddingAngle={3}>
+                              {expenseBreakdown.map((_, i) => <Cell key={i} fill={['#0f766e','#14b8a6','#f59e0b','#f43f5e','#6366f1','#64748b'][i % 6]} />)}
+                            </Pie>
+                            <Tooltip formatter={(value: any) => formatIDR(Number(value || 0))} />
+                            <Legend />
+                          </RPieChart>
+                        </ResponsiveContainer>
+                      )}
+                    </div>
+                  </div>
+                </div>
+
                 <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
                   <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm">
                     <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
@@ -632,11 +724,12 @@ export default function AppShell({ tab }: { tab: Tab }) {
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
                       <h2 className="font-semibold text-slate-900 mb-4">Posisi Keuangan</h2>
                       <div className="space-y-3 text-sm">
-                        <div className="flex justify-between"><span className="text-slate-600">Kas</span><span className="font-medium">{formatIDR(accountBalance('111', allForReports))}</span></div>
-                        <div className="flex justify-between"><span className="text-slate-600">Bank BCA</span><span className="font-medium">{formatIDR(accountBalance('112', allForReports))}</span></div>
-                        <div className="flex justify-between"><span className="text-slate-600">Piutang Usaha</span><span className="font-medium">{formatIDR(accountBalance('113', allForReports))}</span></div>
-                        <div className="flex justify-between"><span className="text-slate-600">Utang Usaha</span><span className="font-medium text-rose-700">{formatIDR(accountBalance('211', allForReports))}</span></div>
-                        <div className="border-t border-slate-200 pt-3 flex justify-between"><span className="font-semibold text-slate-900">Saldo Kas+Bank</span><span className="font-semibold text-teal-700">{formatIDR(accountBalance('111', allForReports) + accountBalance('112', allForReports))}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-600">Kas</span><span className="font-medium">{formatIDR(accountBalance('111', allForReports, ACCOUNTS_LIST))}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-600">Bank BCA</span><span className="font-medium">{formatIDR(accountBalance('112', allForReports, ACCOUNTS_LIST))}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-600">Piutang Usaha</span><span className="font-medium">{formatIDR(accountBalance('113', allForReports, ACCOUNTS_LIST))}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-600">Utang Usaha</span><span className="font-medium text-rose-700">{formatIDR(accountBalance('211', allForReports, ACCOUNTS_LIST))}</span></div>
+                        <div className="border-t border-slate-200 pt-3 flex justify-between"><span className="font-semibold text-slate-900">Saldo Kas+Bank</span><span className="font-semibold text-teal-700">{formatIDR(cashPosition)}</span></div>
+                        <div className="flex justify-between"><span className="text-slate-600">Laba Bersih</span><span className={`font-semibold ${is.netIncome >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>{formatIDR(is.netIncome)}</span></div>
                       </div>
                     </div>
                     <div className="bg-white rounded-xl border border-slate-200 shadow-sm p-5">
