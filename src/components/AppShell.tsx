@@ -206,7 +206,7 @@ export default function AppShell({ tab }: { tab: Tab }) {
 
   const [reportTab, setReportTab] = useState<ReportTab>('laba');
   const [period, setPeriod] = useState('2026-12');
-  const [trendRange, setTrendRange] = useState<'1m'|'3m'|'6m'|'1y'>('6m');
+  const [trendRange, setTrendRange] = useState<'1m'|'3m'|'6m'|'1y'>('1m');
   const [search, setSearch] = useState('');
 
   const [listening, setListening] = useState(false);
