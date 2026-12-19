@@ -166,17 +166,15 @@ function JournalQuickForm({
 }
 function StatCard({ label, value, icon: Icon, tone, sub }: { label: string; value: string; icon: React.ElementType; tone: string; sub?: string }) {
   return (
-    <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-sm">
-      <div className="flex items-start justify-between">
-        <div>
-          <p className="text-sm text-slate-500">{label}</p>
-          <p className="mt-2 text-2xl font-semibold text-slate-900">{value}</p>
-          {sub && <p className="mt-1 text-xs text-slate-500">{sub}</p>}
+    <div className="bg-white rounded-xl border border-slate-200 p-4 shadow-sm min-w-0">
+      <div className="flex items-center gap-2 min-w-0">
+        <div className={`h-8 w-8 rounded-lg flex items-center justify-center shrink-0 ${tone}`}>
+          <Icon className="h-4 w-4" />
         </div>
-        <div className={`h-10 w-10 rounded-lg flex items-center justify-center ${tone}`}>
-          <Icon className="h-5 w-5" />
-        </div>
+        <p className="text-sm text-slate-500 truncate" title={label}>{label}</p>
       </div>
+      <p className="mt-3 text-xl font-semibold text-slate-900 truncate" title={value}>{value}</p>
+      {sub && <p className="mt-1 text-xs text-slate-500 truncate" title={sub}>{sub}</p>}
     </div>
   );
 }
