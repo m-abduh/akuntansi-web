@@ -641,8 +641,8 @@ export default function AppShell({ tab }: { tab: Tab }) {
                   <div className="xl:col-span-2 bg-white rounded-xl border border-slate-200 shadow-sm">
                     <div className="px-5 py-4 border-b border-slate-100 flex items-center justify-between gap-4">
                       <div>
-                        <h2 className="font-semibold text-slate-900">Pendapatan vs Beban</h2>
-                        <p className="text-sm text-slate-500">Tren per tanggal</p>
+                        <h2 className="font-semibold text-slate-900">Tren Pendapatan & Beban</h2>
+                        <p className="text-sm text-slate-500">Pergerakan pendapatan, beban, dan laba per tanggal</p>
                       </div>
                       <div className="flex items-center gap-1 bg-slate-100 rounded-lg p-1">
                         {([['1m','1B'],['3m','3B'],['6m','6B'],['1y','1T']] as const).map(([k,label]) => (
