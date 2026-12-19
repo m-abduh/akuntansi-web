@@ -17,6 +17,12 @@ export default function App({ Component, pageProps }: AppProps) {
   useEffect(() => { hydrate(); }, [hydrate]);
 
   useEffect(() => {
+    if (typeof window !== 'undefined' && 'serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => undefined);
+    }
+  }, []);
+
+  useEffect(() => {
     if (!hydrated) return;
     const isPublic = PUBLIC.includes(router.pathname);
     if (!token) {
@@ -44,7 +50,7 @@ export default function App({ Component, pageProps }: AppProps) {
       <Head>
         <title>Akuntansi</title>
         <meta name="description" content="Aplikasi akuntansi bisnis" />
-        <link rel="icon" href="/favicon.ico" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
       </Head>
       <DataProvider>
         {ready ? <Component {...pageProps} /> : (

@@ -56,7 +56,7 @@ export default function LoginPage() {
       <div className="min-h-screen bg-slate-50 flex items-center justify-center p-6">
         <div className="w-full max-w-md bg-white border border-slate-200 rounded-2xl shadow-sm p-8">
           <div className="flex items-center gap-3 mb-6">
-            <div className="h-11 w-11 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold text-lg">A</div>
+            <img src="/icon.svg" alt="Akuntansi" className="h-11 w-11 rounded-xl" />
             <div>
               <h1 className="text-xl font-semibold text-slate-900">Akuntansi</h1>
               <p className="text-sm text-slate-500">Masuk untuk melanjutkan</p>

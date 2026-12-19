@@ -81,7 +81,7 @@ export default function Home() {
         <header className="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-100">
           <div className="max-w-6xl mx-auto px-6 py-4 flex items-center justify-between gap-4">
             <div className="flex items-center gap-3">
-              <div className="h-9 w-9 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold">A</div>
+              <img src="/icon.svg" alt="Akuntansi" className="h-9 w-9 rounded-xl" />
               <span className="font-semibold text-lg">Akuntansi</span>
             </div>
             <nav className="hidden md:flex items-center gap-6 text-sm text-slate-600">
@@ -355,7 +355,7 @@ export default function Home() {
           <div className="max-w-6xl mx-auto px-6 py-14 grid gap-10 sm:grid-cols-2 lg:grid-cols-5">
             <div className="lg:col-span-2">
               <div className="flex items-center gap-3">
-                <div className="h-9 w-9 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold">A</div>
+                <img src="/icon.svg" alt="Akuntansi" className="h-9 w-9 rounded-xl" />
                 <span className="font-semibold text-lg text-white">Akuntansi</span>
               </div>
               <p className="mt-4 text-sm text-slate-400 max-w-sm leading-relaxed">Aplikasi akuntansi untuk membantu bisnis mencatat transaksi, mengelola keuangan, dan membuat laporan dengan rapi dan aman.</p>

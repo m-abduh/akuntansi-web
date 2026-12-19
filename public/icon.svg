@@ -1,0 +1,10 @@
+﻿<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 512 512'>
+  <defs><linearGradient id='g' x1='0' y1='0' x2='1' y2='1'><stop offset='0%' stop-color='#0f766e'/><stop offset='100%' stop-color='#134e4a'/></linearGradient></defs>
+  <rect width='512' height='512' rx='112' fill='url(#g)'/>
+  <rect x='118' y='292' width='52' height='110' rx='14' fill='#99f6e4' opacity='0.9'/>
+  <rect x='194' y='236' width='52' height='166' rx='14' fill='#ccfbf1'/>
+  <rect x='270' y='170' width='52' height='232' rx='14' fill='#ecfeff'/>
+  <path d='M118 250 L220 168 L292 210 L392 120' fill='none' stroke='#5eead4' stroke-width='22' stroke-linecap='round' stroke-linejoin='round'/>
+  <circle cx='392' cy='120' r='18' fill='#f0fdfa'/>
+  <text x='256' y='452' font-family='Arial, Helvetica, sans-serif' font-size='52' font-weight='700' fill='#f0fdfa' text-anchor='middle' letter-spacing='4'>AKUNTANSI</text>
+</svg>

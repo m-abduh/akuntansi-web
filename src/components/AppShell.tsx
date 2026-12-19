@@ -563,10 +563,10 @@ export default function AppShell({ tab }: { tab: Tab }) {
         <aside className="hidden lg:flex lg:w-72 lg:flex-col lg:fixed lg:inset-y-0 bg-white border-r border-slate-200">
           <div className="px-6 py-5 border-b border-slate-100">
             <div className="flex items-center gap-3">
-              <div className="h-10 w-10 rounded-xl bg-teal-700 text-white flex items-center justify-center font-bold">A</div>
+              <img src="/icon.svg" alt="Akuntansi" className="h-10 w-10 rounded-xl" />
               <div>
-                <p className="font-semibold text-slate-900 leading-tight">Akuntansi AI</p>
-                <p className="text-xs text-slate-500">Voice to Journal</p>
+                <p className="font-semibold text-slate-900 leading-tight">Akuntansi</p>
+                <p className="text-xs text-slate-500">Keuangan Bisnis</p>
               </div>
             </div>
           </div>
